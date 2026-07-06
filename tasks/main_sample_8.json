@@ -1,0 +1,68 @@
+{
+  "note": "Rescoped from the original 30-then-300 task plan to a school-project budget (~$20 total account balance). N=8 total: the 3 already-validated pilot tasks (reused, no extra cost) plus 5 new tasks run at a lowered max_cost_usd=$1.00/task hard cap. Explicitly a small-N case study, not a leaderboard number -- see the writeup for the statistical-limitations discussion.",
+  "budget_cap_usd_per_task": 1.00,
+  "instances": [
+    {
+      "instance_id": "django__django-10924",
+      "repo": "django/django",
+      "source": "pilot (reused)",
+      "note": "Resolved. Re-validated after fixing the git-history-contamination bug -- this result is derived independently, not copied from history."
+    },
+    {
+      "instance_id": "psf__requests-2148",
+      "repo": "psf/requests",
+      "source": "pilot (reused)",
+      "note": "Resolved. Clean from the start, no git-history exploitation observed."
+    },
+    {
+      "instance_id": "django__django-11019",
+      "repo": "django/django",
+      "source": "pilot (reused)",
+      "note": "Gave up (budget_exceeded) both times run (once at $2.00 cap, once at $2.00 cap post git-fix). Hardest of the pilot picks."
+    },
+    {
+      "instance_id": "pytest-dev__pytest-7168",
+      "repo": "pytest-dev/pytest",
+      "source": "new",
+      "fail_to_pass_count": 11,
+      "pass_to_pass_count": 0,
+      "patch_diff_lines": 4
+    },
+    {
+      "instance_id": "sympy__sympy-24102",
+      "repo": "sympy/sympy",
+      "source": "new",
+      "fail_to_pass_count": 2,
+      "pass_to_pass_count": 0,
+      "patch_diff_lines": 4
+    },
+    {
+      "instance_id": "mwaskom__seaborn-3010",
+      "repo": "mwaskom/seaborn",
+      "source": "new",
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 2,
+      "patch_diff_lines": 7
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-13584",
+      "repo": "scikit-learn/scikit-learn",
+      "source": "new",
+      "fail_to_pass_count": 6,
+      "pass_to_pass_count": 3,
+      "patch_diff_lines": 4
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8721",
+      "repo": "sphinx-doc/sphinx",
+      "source": "new",
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 3,
+      "patch_diff_lines": 6
+    }
+  ],
+  "ablation_subset": {
+    "note": "3 of the 8 above will be re-run with the localizer disabled and, separately, with the verifier disabled (6 extra runs total) to measure the two scaffolding-lever deltas within budget. Swapped pytest-dev__pytest-7168 out for scikit-learn__scikit-learn-13584 after the main run: all 3 chosen tasks resolved cleanly under the control (both scaffolding steps on) condition, which gives ablation removals room to show a visible effect (regression to unresolved, or same result at higher cost) -- re-running a task that already failed under budget in the control wouldn't produce a clean signal either way.",
+    "instance_ids": ["django__django-10924", "psf__requests-2148", "scikit-learn__scikit-learn-13584"]
+  }
+}

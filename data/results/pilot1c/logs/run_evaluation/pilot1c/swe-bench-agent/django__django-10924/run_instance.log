@@ -1,0 +1,123 @@
+2026-07-06 18:19:41,066 - INFO - Creating container for django__django-10924...
+2026-07-06 18:19:41,150 - INFO - Container for django__django-10924 created: 1e252d4a1816160e4a73d0d9fffdf5496d9c6d8f3bdc23fa77a5f74628ebc24f
+2026-07-06 18:19:41,351 - INFO - Container for django__django-10924 started: 1e252d4a1816160e4a73d0d9fffdf5496d9c6d8f3bdc23fa77a5f74628ebc24f
+2026-07-06 18:19:41,358 - INFO - Intermediate patch for django__django-10924 written to logs/run_evaluation/pilot1c/swe-bench-agent/django__django-10924/patch.diff, now applying to container...
+2026-07-06 18:19:41,633 - INFO - >>>>> Applied Patch:
+Checking patch django/db/models/fields/__init__.py...
+Checking patch docs/ref/models/fields.txt...
+Checking patch docs/releases/3.0.txt...
+Applied patch django/db/models/fields/__init__.py cleanly.
+Applied patch docs/ref/models/fields.txt cleanly.
+Applied patch docs/releases/3.0.txt cleanly.
+
+2026-07-06 18:19:42,494 - INFO - Git diff before:
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index 0c64748ccd..4d7eb11151 100644
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -1709,7 +1709,7 @@ class FilePathField(Field):
+ 
+     def formfield(self, **kwargs):
+         return super().formfield(**{
+-            'path': self.path,
++            'path': self.path() if callable(self.path) else self.path,
+             'match': self.match,
+             'recursive': self.recursive,
+             'form_class': forms.FilePathField,
+diff --git a/docs/ref/models/fields.txt b/docs/ref/models/fields.txt
+index e352e8b007..17c9097fbd 100644
+--- a/docs/ref/models/fields.txt
++++ b/docs/ref/models/fields.txt
+@@ -868,6 +868,19 @@ directory on the filesystem. Has three special arguments, of which the first is
+     Required. The absolute filesystem path to a directory from which this
+     :class:`FilePathField` should get its choices. Example: ``"/home/images"``.
+ 
++    This may also be a callable, such as a function, to dynamically set the
++    path at runtime. Example::
++
++        import os
++        from django.conf import settings
++        from django.db import models
++
++        def images_path():
++            return os.path.join(settings.LOCAL_FILE_DIR, 'images')
++
++        class MyModel(models.Model):
++            file = models.FilePathField(path=images_path)
++
+ .. attribute:: FilePathField.match
+ 
+     Optional. A regular expression, as a string, that :class:`FilePathField`
+diff --git a/docs/releases/3.0.txt b/docs/releases/3.0.txt
+index b78d4bd6ab..0bbba6928e 100644
+--- a/docs/releases/3.0.txt
++++ b/docs/releases/3.0.txt
+@@ -206,6 +206,9 @@ Models
+ 
+ * ``connection.queries`` now shows ``COPY … TO`` statements on PostgreSQL.
+ 
++* :class:`~django.db.models.FilePathField` now accepts a callable for its
++  ``path`` argument.
++
+ Requests and Responses
+ ~~~~~~~~~~~~~~~~~~~~~~
+2026-07-06 18:19:42,500 - INFO - Eval script for django__django-10924 written to logs/run_evaluation/pilot1c/swe-bench-agent/django__django-10924/eval.sh; copying to container...
+2026-07-06 18:19:48,895 - INFO - Test runtime: 6.26 seconds
+2026-07-06 18:19:48,900 - INFO - Test output for django__django-10924 written to logs/run_evaluation/pilot1c/swe-bench-agent/django__django-10924/test_output.txt
+2026-07-06 18:19:48,995 - INFO - Git diff after:
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index 0c64748ccd..4d7eb11151 100644
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -1709,7 +1709,7 @@ class FilePathField(Field):
+ 
+     def formfield(self, **kwargs):
+         return super().formfield(**{
+-            'path': self.path,
++            'path': self.path() if callable(self.path) else self.path,
+             'match': self.match,
+             'recursive': self.recursive,
+             'form_class': forms.FilePathField,
+diff --git a/docs/ref/models/fields.txt b/docs/ref/models/fields.txt
+index e352e8b007..17c9097fbd 100644
+--- a/docs/ref/models/fields.txt
++++ b/docs/ref/models/fields.txt
+@@ -868,6 +868,19 @@ directory on the filesystem. Has three special arguments, of which the first is
+     Required. The absolute filesystem path to a directory from which this
+     :class:`FilePathField` should get its choices. Example: ``"/home/images"``.
+ 
++    This may also be a callable, such as a function, to dynamically set the
++    path at runtime. Example::
++
++        import os
++        from django.conf import settings
++        from django.db import models
++
++        def images_path():
++            return os.path.join(settings.LOCAL_FILE_DIR, 'images')
++
++        class MyModel(models.Model):
++            file = models.FilePathField(path=images_path)
++
+ .. attribute:: FilePathField.match
+ 
+     Optional. A regular expression, as a string, that :class:`FilePathField`
+diff --git a/docs/releases/3.0.txt b/docs/releases/3.0.txt
+index b78d4bd6ab..0bbba6928e 100644
+--- a/docs/releases/3.0.txt
++++ b/docs/releases/3.0.txt
+@@ -206,6 +206,9 @@ Models
+ 
+ * ``connection.queries`` now shows ``COPY … TO`` statements on PostgreSQL.
+ 
++* :class:`~django.db.models.FilePathField` now accepts a callable for its
++  ``path`` argument.
++
+ Requests and Responses
+ ~~~~~~~~~~~~~~~~~~~~~~
+2026-07-06 18:19:48,995 - INFO - Grading answer for django__django-10924...
+2026-07-06 18:19:49,001 - INFO - report: {'django__django-10924': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': True, 'tests_status': {'FAIL_TO_PASS': {'success': ['test_callable_path (model_fields.test_filepathfield.FilePathFieldTests)'], 'failure': []}, 'PASS_TO_PASS': {'success': ['test_path (model_fields.test_filepathfield.FilePathFieldTests)'], 'failure': []}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for django__django-10924: resolved: True
+2026-07-06 18:19:49,010 - INFO - Attempting to stop container sweb.eval.django__django-10924.pilot1c...
+2026-07-06 18:20:04,260 - INFO - Attempting to remove container sweb.eval.django__django-10924.pilot1c...
+2026-07-06 18:20:04,303 - INFO - Container sweb.eval.django__django-10924.pilot1c removed.

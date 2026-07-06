@@ -1,0 +1,95 @@
+2026-07-06 18:07:47,724 - INFO - Creating container for django__django-10924...
+2026-07-06 18:07:47,807 - INFO - Container for django__django-10924 created: a6c988a286abcf4232acd6a559b855d64f373114e05a93d670d06925fbd34c90
+2026-07-06 18:07:48,011 - INFO - Container for django__django-10924 started: a6c988a286abcf4232acd6a559b855d64f373114e05a93d670d06925fbd34c90
+2026-07-06 18:07:48,017 - INFO - Intermediate patch for django__django-10924 written to logs/run_evaluation/pilot1b/swe-bench-agent/django__django-10924/patch.diff, now applying to container...
+2026-07-06 18:07:48,257 - INFO - >>>>> Applied Patch:
+Checking patch django/db/models/fields/__init__.py...
+Checking patch docs/ref/models/fields.txt...
+Applied patch django/db/models/fields/__init__.py cleanly.
+Applied patch docs/ref/models/fields.txt cleanly.
+
+2026-07-06 18:07:49,157 - INFO - Git diff before:
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index 0c64748ccd..4d7eb11151 100644
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -1709,7 +1709,7 @@ class FilePathField(Field):
+ 
+     def formfield(self, **kwargs):
+         return super().formfield(**{
+-            'path': self.path,
++            'path': self.path() if callable(self.path) else self.path,
+             'match': self.match,
+             'recursive': self.recursive,
+             'form_class': forms.FilePathField,
+diff --git a/docs/ref/models/fields.txt b/docs/ref/models/fields.txt
+index e352e8b007..b0d1de8861 100644
+--- a/docs/ref/models/fields.txt
++++ b/docs/ref/models/fields.txt
+@@ -868,6 +868,19 @@ directory on the filesystem. Has three special arguments, of which the first is
+     Required. The absolute filesystem path to a directory from which this
+     :class:`FilePathField` should get its choices. Example: ``"/home/images"``.
+ 
++    ``path`` may also be a callable, such as a function to dynamically set the
++    path at runtime. Example::
++
++        import os
++        from django.conf import settings
++        from django.db import models
++
++        def images_path():
++            return os.path.join(settings.LOCAL_FILE_DIR, 'images')
++
++        class MyModel(models.Model):
++            file = models.FilePathField(path=images_path)
++
+ .. attribute:: FilePathField.match
+ 
+     Optional. A regular expression, as a string, that :class:`FilePathField`
+2026-07-06 18:07:49,163 - INFO - Eval script for django__django-10924 written to logs/run_evaluation/pilot1b/swe-bench-agent/django__django-10924/eval.sh; copying to container...
+2026-07-06 18:07:55,749 - INFO - Test runtime: 6.42 seconds
+2026-07-06 18:07:55,753 - INFO - Test output for django__django-10924 written to logs/run_evaluation/pilot1b/swe-bench-agent/django__django-10924/test_output.txt
+2026-07-06 18:07:55,863 - INFO - Git diff after:
+diff --git a/django/db/models/fields/__init__.py b/django/db/models/fields/__init__.py
+index 0c64748ccd..4d7eb11151 100644
+--- a/django/db/models/fields/__init__.py
++++ b/django/db/models/fields/__init__.py
+@@ -1709,7 +1709,7 @@ class FilePathField(Field):
+ 
+     def formfield(self, **kwargs):
+         return super().formfield(**{
+-            'path': self.path,
++            'path': self.path() if callable(self.path) else self.path,
+             'match': self.match,
+             'recursive': self.recursive,
+             'form_class': forms.FilePathField,
+diff --git a/docs/ref/models/fields.txt b/docs/ref/models/fields.txt
+index e352e8b007..b0d1de8861 100644
+--- a/docs/ref/models/fields.txt
++++ b/docs/ref/models/fields.txt
+@@ -868,6 +868,19 @@ directory on the filesystem. Has three special arguments, of which the first is
+     Required. The absolute filesystem path to a directory from which this
+     :class:`FilePathField` should get its choices. Example: ``"/home/images"``.
+ 
++    ``path`` may also be a callable, such as a function to dynamically set the
++    path at runtime. Example::
++
++        import os
++        from django.conf import settings
++        from django.db import models
++
++        def images_path():
++            return os.path.join(settings.LOCAL_FILE_DIR, 'images')
++
++        class MyModel(models.Model):
++            file = models.FilePathField(path=images_path)
++
+ .. attribute:: FilePathField.match
+ 
+     Optional. A regular expression, as a string, that :class:`FilePathField`
+2026-07-06 18:07:55,863 - INFO - Grading answer for django__django-10924...
+2026-07-06 18:07:55,868 - INFO - report: {'django__django-10924': {'patch_is_None': False, 'patch_exists': True, 'patch_successfully_applied': True, 'resolved': True, 'tests_status': {'FAIL_TO_PASS': {'success': ['test_callable_path (model_fields.test_filepathfield.FilePathFieldTests)'], 'failure': []}, 'PASS_TO_PASS': {'success': ['test_path (model_fields.test_filepathfield.FilePathFieldTests)'], 'failure': []}, 'FAIL_TO_FAIL': {'success': [], 'failure': []}, 'PASS_TO_FAIL': {'success': [], 'failure': []}}}}
+Result for django__django-10924: resolved: True
+2026-07-06 18:07:55,873 - INFO - Attempting to stop container sweb.eval.django__django-10924.pilot1b...
+2026-07-06 18:08:11,084 - INFO - Attempting to remove container sweb.eval.django__django-10924.pilot1b...
+2026-07-06 18:08:11,124 - INFO - Container sweb.eval.django__django-10924.pilot1b removed.

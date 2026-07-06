@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Trajectory Viewer</title>
+<style>
+  :root {
+    --bg: #1e1e1e; --panel: #252526; --border: #3c3c3c; --text: #d4d4d4;
+    --muted: #8a8a8a; --accent: #569cd6; --error: #f14c4c; --ok: #4ec9b0;
+    --old: #5a1d1d; --new: #1d4620;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, Segoe UI, sans-serif; background: var(--bg); color: var(--text); }
+  #drop { padding: 40px; text-align: center; border: 2px dashed var(--border); margin: 20px; border-radius: 8px; }
+  #drop.dragover { border-color: var(--accent); }
+  #app { display: none; height: 100vh; }
+  #app.active { display: flex; }
+  #sidebar { width: 340px; overflow-y: auto; border-right: 1px solid var(--border); flex-shrink: 0; }
+  #header { padding: 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  #header .stat { color: var(--muted); }
+  .step { padding: 8px 12px; border-bottom: 1px solid #2d2d2d; cursor: pointer; font-size: 12px; }
+  .step:hover { background: #2a2d2e; }
+  .step.selected { background: #094771; }
+  .step .idx { color: var(--muted); margin-right: 6px; }
+  .badge { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 10px; font-weight: 600; margin-right: 6px; text-transform: uppercase; }
+  .badge.system { background: #444; }
+  .badge.user { background: #3a3d41; }
+  .badge.assistant { background: #2b4b6f; }
+  .badge.tool_call { background: #4b3f2b; }
+  .badge.tool_result { background: #2b4b3f; }
+  .badge.tool_result.error { background: #5a1d1d; }
+  .badge.compaction { background: #4b2b4b; }
+  .badge.stop, .badge.task_end, .badge.task_start { background: #6b5b1f; }
+  .badge.planner { background: #1f4b6b; }
+  #main { flex: 1; overflow-y: auto; padding: 20px 30px; }
+  #controls { position: sticky; top: 0; background: var(--bg); padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border); }
+  button { background: #333; color: var(--text); border: 1px solid var(--border); padding: 6px 14px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+  button:hover { background: #444; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  pre { background: #111; padding: 12px; border-radius: 6px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; font-size: 12.5px; }
+  .field { margin-bottom: 14px; }
+  .field-label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .kv { font-size: 13px; color: var(--muted); margin-bottom: 2px; }
+  .diff-old { background: var(--old); text-decoration: line-through; padding: 2px 4px; display: block; white-space: pre-wrap; }
+  .diff-new { background: var(--new); padding: 2px 4px; display: block; white-space: pre-wrap; }
+  .error-content pre { border-left: 3px solid var(--error); }
+  details summary { cursor: pointer; color: var(--accent); font-size: 12px; margin-bottom: 6px; }
+  h2 { font-size: 16px; margin: 0 0 14px 0; }
+</style>
+</head>
+<body>
+
+<div id="drop">
+  <p>Drop a trajectory <code>.jsonl</code> file here, or:</p>
+  <input type="file" id="fileInput" accept=".jsonl,.json,.txt">
+</div>
+
+<div id="app">
+  <div id="sidebar">
+    <div id="header"></div>
+    <div id="steps"></div>
+  </div>
+  <div id="main">
+    <div id="controls">
+      <button id="prevBtn">&larr; Prev</button>
+      <button id="nextBtn">Next &rarr;</button>
+      <span id="posLabel" class="kv"></span>
+    </div>
+    <div id="detail"></div>
+  </div>
+</div>
+
+<script>
+let events = [];
+let selected = 0;
+
+function loadText(text) {
+  events = text.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    try { return JSON.parse(l); } catch (e) { return { type: 'parse_error', content: l }; }
+  });
+  selected = 0;
+  document.getElementById('drop').style.display = 'none';
+  document.getElementById('app').classList.add('active');
+  renderHeader();
+  renderSteps();
+  renderDetail();
+}
+
+document.getElementById('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (file) file.text().then(loadText);
+});
+
+const dropZone = document.getElementById('drop');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) file.text().then(loadText);
+});
+
+// Convenience for local testing/automation: index.html?traj=path/to/file.jsonl
+// auto-fetches and loads it (same-origin only, e.g. served over http://).
+const trajParam = new URLSearchParams(location.search).get('traj');
+if (trajParam) {
+  fetch(trajParam).then(r => r.text()).then(loadText).catch(err => {
+    document.getElementById('drop').innerHTML = `<p>Failed to load ${escapeHtml(trajParam)}: ${escapeHtml(String(err))}</p>`;
+  });
+}
+
+function summarize(ev) {
+  switch (ev.type) {
+    case 'system': return 'system prompt';
+    case 'user': return typeof ev.content === 'string' ? ev.content.slice(0, 60) : '(tool results)';
+    case 'assistant': {
+      const blocks = ev.content || [];
+      const toolUse = blocks.find(b => b.type === 'tool_use');
+      const text = blocks.find(b => b.type === 'text');
+      if (toolUse) return `-> ${toolUse.name}(${Object.keys(toolUse.input || {}).join(', ')})`;
+      if (text) return text.text.slice(0, 60);
+      return '(empty)';
+    }
+    case 'tool_call': return `${ev.tool_name}`;
+    case 'tool_result': return (ev.content || '').slice(0, 60).replace(/\n/g, ' ');
+    case 'compaction': return `collapsed ${ev.num_collapsed} old tool result(s)`;
+    case 'planner': return 'plan generated';
+    case 'stop': return `stop: ${ev.stop_reason}`;
+    case 'task_start': return `${ev.instance_id} @ ${(ev.base_commit || '').slice(0, 8)}`;
+    case 'task_end': return `${ev.stop_reason}, $${(ev.cost_usd || 0).toFixed(4)}`;
+    default: return '';
+  }
+}
+
+function renderHeader() {
+  const start = events.find(e => e.type === 'task_start');
+  const end = events.find(e => e.type === 'task_end');
+  const totalCost = end ? end.cost_usd : (events.filter(e => e.cost_usd).reduce((a, e) => a + e.cost_usd, 0));
+  document.getElementById('header').innerHTML = `
+    <div><strong>${start ? start.instance_id : 'trajectory'}</strong></div>
+    <div class="stat">${events.length} events</div>
+    <div class="stat">$${(totalCost || 0).toFixed(4)}</div>
+    ${end ? `<div class="stat">stop: ${end.stop_reason}</div>` : ''}
+  `;
+}
+
+function renderSteps() {
+  const container = document.getElementById('steps');
+  container.innerHTML = events.map((ev, i) => {
+    const errorClass = ev.type === 'tool_result' && ev.is_error ? ' error' : '';
+    return `<div class="step${i === selected ? ' selected' : ''}" data-idx="${i}">
+      <span class="idx">${i}</span>
+      <span class="badge ${ev.type}${errorClass}">${ev.type}</span>
+      <span>${escapeHtml(summarize(ev))}</span>
+    </div>`;
+  }).join('');
+  container.querySelectorAll('.step').forEach(el => {
+    el.addEventListener('click', () => { selected = parseInt(el.dataset.idx, 10); renderSteps(); renderDetail(); });
+  });
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function field(label, html) {
+  return `<div class="field"><div class="field-label">${label}</div>${html}</div>`;
+}
+
+function renderAssistantContent(blocks) {
+  return (blocks || []).map(b => {
+    if (b.type === 'text') return field('text', `<pre>${escapeHtml(b.text)}</pre>`);
+    if (b.type === 'tool_use') {
+      if (b.name === 'edit_file' && b.input && 'old_string' in b.input) {
+        return field(`tool_use: edit_file(${escapeHtml(b.input.path || '')})`, `
+          <div class="diff-old">${escapeHtml(b.input.old_string)}</div>
+          <div class="diff-new">${escapeHtml(b.input.new_string)}</div>
+        `);
+      }
+      return field(`tool_use: ${b.name}`, `<pre>${escapeHtml(JSON.stringify(b.input, null, 2))}</pre>`);
+    }
+    return field(b.type || 'block', `<pre>${escapeHtml(JSON.stringify(b, null, 2))}</pre>`);
+  }).join('');
+}
+
+function renderDetail() {
+  const ev = events[selected];
+  if (!ev) { document.getElementById('detail').innerHTML = '<p>No event.</p>'; return; }
+  let html = `<h2>#${selected} &mdash; ${ev.type}</h2>`;
+  html += `<div class="kv">${ev.ts || ''}</div>`;
+
+  if (ev.type === 'system' || (ev.type === 'user' && typeof ev.content === 'string')) {
+    html += field('content', `<pre>${escapeHtml(ev.content)}</pre>`);
+  } else if (ev.type === 'user' && Array.isArray(ev.content)) {
+    html += ev.content.map(b => {
+      if (b.type === 'tool_result') {
+        const cls = b.is_error ? ' error-content' : '';
+        return field(`tool_result${b.is_error ? ' (error)' : ''}`, `<div class="${cls}"><pre>${escapeHtml(b.content)}</pre></div>`);
+      }
+      if (b.type === 'text') return field('note', `<pre>${escapeHtml(b.text)}</pre>`);
+      return field(b.type, `<pre>${escapeHtml(JSON.stringify(b, null, 2))}</pre>`);
+    }).join('');
+  } else if (ev.type === 'assistant') {
+    if (ev.usage) html += `<div class="kv">tokens: ${ev.usage.input_tokens} in / ${ev.usage.output_tokens} out &middot; $${(ev.cost_usd || 0).toFixed(5)} &middot; stop_reason: ${ev.stop_reason}</div>`;
+    html += renderAssistantContent(ev.content);
+  } else if (ev.type === 'tool_call') {
+    html += field(`${ev.tool_name} input`, `<pre>${escapeHtml(JSON.stringify(ev.tool_input, null, 2))}</pre>`);
+  } else if (ev.type === 'tool_result') {
+    const cls = ev.is_error ? ' error-content' : '';
+    html += field(`${ev.tool_name} result${ev.is_error ? ' (error)' : ''}`, `<div class="${cls}"><pre>${escapeHtml(ev.content)}</pre></div>`);
+  } else if (ev.type === 'planner') {
+    html += `<div class="kv">$${(ev.cost_usd || 0).toFixed(5)}</div>`;
+    html += field('plan', `<pre>${escapeHtml(ev.content)}</pre>`);
+  } else {
+    const { type, ts, ...rest } = ev;
+    html += field('fields', `<pre>${escapeHtml(JSON.stringify(rest, null, 2))}</pre>`);
+  }
+
+  document.getElementById('detail').innerHTML = html;
+  document.getElementById('posLabel').textContent = `${selected + 1} / ${events.length}`;
+  document.getElementById('prevBtn').disabled = selected === 0;
+  document.getElementById('nextBtn').disabled = selected === events.length - 1;
+
+  const el = document.querySelector('.step.selected');
+  if (el) el.scrollIntoView({ block: 'nearest' });
+}
+
+document.getElementById('prevBtn').addEventListener('click', () => { if (selected > 0) { selected--; renderSteps(); renderDetail(); } });
+document.getElementById('nextBtn').addEventListener('click', () => { if (selected < events.length - 1) { selected++; renderSteps(); renderDetail(); } });
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('app').classList.contains('active')) return;
+  if (e.key === 'ArrowLeft') document.getElementById('prevBtn').click();
+  if (e.key === 'ArrowRight') document.getElementById('nextBtn').click();
+});
+</script>
+</body>
+</html>

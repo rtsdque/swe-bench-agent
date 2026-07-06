@@ -1,0 +1,45 @@
+# Pinned configuration for reproducibility. Any change here should be noted
+# in the results table for whatever run used it.
+
+model:
+  id: claude-sonnet-5
+  # No `temperature` field: the API rejects an explicit value for this model
+  # ("temperature is deprecated for this model") -- confirmed live against the
+  # real API, not a guess. See agent/llm.py for the full note. Reproducibility
+  # rests on the pinned model id + checked-in prompts + pinned dataset revision;
+  # runs are not bit-for-bit deterministic.
+  max_tokens: 8192
+
+dataset:
+  name: SWE-bench/SWE-bench_Lite  # matches swebench.harness.run_evaluation's own default
+  # Pin the exact revision once fetched for the first time (see harness/swebench_integration.py).
+  revision: null
+
+context:
+  # Fraction of the model's context window at which deterministic compaction kicks in.
+  compaction_threshold: 0.75
+  # Hard cap on tokens returned by a single read_file call before truncation.
+  read_file_max_tokens: 4000
+  # Number of most-recent turns whose tool_result bodies are never collapsed.
+  keep_recent_turns: 6
+
+loop:
+  max_iterations: 40
+  # Lowered from $2.00 to $1.00 for the N=8 school-project-budget batch (~$20 total
+  # account balance, not $2/task-worth of headroom). This is a hard, provable ceiling
+  # on worst-case spend, not a tuned-for-quality number -- expect more
+  # gave_up_budget_exceeded results in the taxonomy as a direct, disclosed tradeoff.
+  max_cost_usd: 1.00
+  # Consecutive identical (tool_name, args) calls before the no-progress guard fires.
+  no_progress_repeat_threshold: 3
+  # Consecutive plain-text (no tool_use) responses before forced stop.
+  stall_threshold: 3
+
+scaffolding:
+  use_planner: true
+  use_localizer: true
+  use_verifier: true
+
+sandbox:
+  image_prefix: "sweb.eval.x86_64."
+  exec_timeout_seconds: 300

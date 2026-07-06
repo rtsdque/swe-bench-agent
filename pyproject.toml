@@ -1,0 +1,31 @@
+[project]
+name = "swe-bench-agent"
+version = "0.1.0"
+description = "From-scratch coding agent (raw Anthropic API) evaluated honestly on SWE-bench Lite"
+requires-python = ">=3.11"
+dependencies = [
+    "anthropic>=0.69.0,<1.0.0",
+    "docker>=7.1.0,<8.0.0",
+    "pyyaml>=6.0,<7.0",
+    "datasets>=2.20.0,<4.0.0",
+    "tenacity>=8.5.0,<9.0.0",
+    "python-dotenv>=1.0.0,<2.0.0",
+]
+# NOTE: `swebench` is deliberately NOT a host dependency. Its harness submodule
+# unconditionally imports the POSIX-only `resource` module at import time, which
+# breaks on native Windows. The official grading step instead runs inside a small
+# Linux "runner" container (harness/runner_image/) that has `swebench` installed —
+# see harness/swebench_integration.py for why. Host code only needs `datasets` (for
+# SWE-bench Lite task metadata) and the `docker` SDK (for sandbox container lifecycle).
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0,<9.0.0",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["agent*", "sandbox*", "harness*", "logging_*", "analysis*"]

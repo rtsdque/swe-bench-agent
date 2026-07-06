@@ -1,0 +1,29 @@
+{
+  "note": "SWE-bench Lite's gold patches touch exactly 1 file in all 300 instances (verified by scanning the full dataset) -- 'multi-file fix' isn't an axis that exists in this split. These 3 were instead chosen to spread across: patch/fix size, and how many tests the fix is checked against (FAIL_TO_PASS) and must not break (PASS_TO_PASS).",
+  "instances": [
+    {
+      "instance_id": "django__django-10924",
+      "repo": "django/django",
+      "fail_to_pass_count": 1,
+      "pass_to_pass_count": 1,
+      "patch_diff_lines": 4,
+      "why_chosen": "Smallest possible case: a single-hunk fix (allow FilePathField.path to accept a callable), one new test, one existing test to not break. Baseline case for 'can the loop do the simplest possible thing end to end'."
+    },
+    {
+      "instance_id": "psf__requests-2148",
+      "repo": "psf/requests",
+      "fail_to_pass_count": 10,
+      "pass_to_pass_count": 118,
+      "patch_diff_lines": 7,
+      "why_chosen": "Small patch (wrap socket.error in a requests exception) but checked against 10 new tests and 118 existing ones -- tests the self-verification step's ability to catch a fix that's too narrow or a regression, without the patch itself being large."
+    },
+    {
+      "instance_id": "django__django-11019",
+      "repo": "django/django",
+      "fail_to_pass_count": 16,
+      "pass_to_pass_count": 58,
+      "patch_diff_lines": 78,
+      "why_chosen": "Largest patch and most FAIL_TO_PASS tests of the three (Media/JS dependency ordering fix) -- more code to read and a less obvious root cause, tests the localizer and the loop's patience over more iterations."
+    }
+  ]
+}
